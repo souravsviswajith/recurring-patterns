@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPatternId(pid) {
+      return pid is string && pid.size() >= 6 && pid.size() <= 64 && pid.matches('^UPRP-[a-zA-Z0-9_\\-]+$');
+    }
+
+    function parentPatternExists(patternId) {
+      return existsAfter(/databases/$(database)/documents/patterns/$(request.auth.uid + '__' + patternId));
+    }
+
+    function isValidPattern(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'version', 'description',
+          'domain_classifications', 'relationships',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'version', 'description',
+          'domain_classifications', 'relationships',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidPatternId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.domain_classifications is list && data.domain_classifications.size() <= 15
+        && (data.domain_classifications.size() == 0 || (
+          data.domain_classifications[0] is string && data.domain_classifications[0].size() <= 64
+        ))
+        && data.relationships is list && data.relationships.size() <= 25
+        && (data.relationships.size() == 0 || (
+          data.relationships[0] is map
+          && data.relationships[0].keys().hasAll(['target_pattern_id', 'relation_type'])
+          && data.relationships[0].target_pattern_id is string
+          && data.relationships[0].target_pattern_id.size() <= 64
+          && data.relationships[0].relation_type is string
+          && data.relationships[0].relation_type in ['identity', 'similarity', 'equivalence', 'hierarchical']
+        ))
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicationSource(src) {
+      return src is map
+        && src.keys().hasAll(['title', 'authors', 'year'])
+        && src.keys().hasOnly(['title', 'authors', 'journal', 'year', 'doi', 'url'])
+        && src.title is string && src.title.size() >= 1 && src.title.size() <= 300
+        && src.authors is list && src.authors.size() >= 1 && src.authors.size() <= 25
+        && src.authors[0] is string && src.authors[0].size() >= 1 && src.authors[0].size() <= 120
+        && src.year is int && src.year >= 1800 && src.year <= 2100
+        && (!('journal' in src.keys()) || (src.journal is string && src.journal.size() <= 160))
+        && (!('doi' in src.keys()) || (src.doi is string && src.doi.size() <= 120))
+        && (!('url' in src.keys()) || (src.url is string && src.url.size() <= 300));
+    }
+
+    function isValidEvidence(data) {
+      return data.keys().hasAll([
+          'evidence_id', 'pattern_id', 'source', 'methodology',
+          'confidence_level', 'verification_status',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'evidence_id', 'pattern_id', 'source', 'dataset_reference',
+          'methodology', 'confidence_level', 'uncertainty_description',
+          'limitations', 'verification_status',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.evidence_id) && data.evidence_id.size() <= 64
+        && isValidPatternId(data.pattern_id)
+        && isValidPublicationSource(data.source)
+        && (!('dataset_reference' in data.keys()) || (data.dataset_reference is string && data.dataset_reference.size() <= 300))
+        && data.methodology is string && data.methodology.size() >= 1 && data.methodology.size() <= 1000
+        && (data.confidence_level is float || data.confidence_level is int)
+        && data.confidence_level >= 0.0 && data.confidence_level <= 1.0
+        && (!('uncertainty_description' in data.keys()) || (data.uncertainty_description is string && data.uncertainty_description.size() <= 1000))
+        && (!('limitations' in data.keys()) || (data.limitations is string && data.limitations.size() <= 1000))
+        && data.verification_status is string
+        && data.verification_status in ['verified', 'preliminary', 'unverified']
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClassificationProfile(data) {
+      return data.keys().hasAll(['pattern_id', 'categories', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['pattern_id', 'categories', 'ownerId', 'createdAt', 'updatedAt'])
+        && isValidPatternId(data.pattern_id)
+        && data.categories is list && data.categories.size() <= 30
+        && (data.categories.size() == 0 || (
+          data.categories[0] is map
+          && data.categories[0].keys().hasAll(['taxonomy_type', 'category_name', 'confidence_score', 'evidence_reference_ids'])
+          && data.categories[0].taxonomy_type is string
+          && data.categories[0].taxonomy_type in ['geometric', 'topological', 'statistical', 'temporal', 'spatial', 'dynamical', 'mechanism']
+          && data.categories[0].category_name is string && data.categories[0].category_name.size() <= 120
+          && (data.categories[0].confidence_score is float || data.categories[0].confidence_score is int)
+          && data.categories[0].confidence_score >= 0.0 && data.categories[0].confidence_score <= 1.0
+          && data.categories[0].evidence_reference_ids is list && data.categories[0].evidence_reference_ids.size() <= 20
+        ))
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFieldSite(data) {
+      return data.keys().hasAll(['siteId', 'pattern_id', 'label', 'lat', 'lng', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'siteId', 'pattern_id', 'label', 'notes', 'lat', 'lng',
+          'placeId', 'alphaEstimate', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.siteId) && data.siteId.size() <= 64
+        && isValidPatternId(data.pattern_id)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 140
+        && (!('notes' in data.keys()) || (data.notes is string && data.notes.size() <= 1000))
+        && (data.lat is float || data.lat is int) && data.lat >= -90.0 && data.lat <= 90.0
+        && (data.lng is float || data.lng is int) && data.lng >= -180.0 && data.lng <= 180.0
+        && (!('placeId' in data.keys()) || (data.placeId is string && data.placeId.size() <= 256))
+        && (!('alphaEstimate' in data.keys()) || ((data.alphaEstimate is float || data.alphaEstimate is int) && data.alphaEstimate >= -2.0 && data.alphaEstimate <= 4.0))
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /patterns/{patternDocId} {
+      allow get: if isSignedIn() && isValidId(patternDocId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(patternDocId)
+        && isValidPattern(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(patternDocId)
+        && existing().ownerId == request.auth.uid
+        && isValidPattern(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'version', 'description', 'domain_classifications', 'relationships', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(patternDocId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /evidence/{evidenceDocId} {
+      allow get: if isSignedIn() && isValidId(evidenceDocId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(evidenceDocId)
+        && isValidEvidence(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && parentPatternExists(incoming().pattern_id);
+      allow update: if isVerifiedUser()
+        && isValidId(evidenceDocId)
+        && existing().ownerId == request.auth.uid
+        && isValidEvidence(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().evidence_id == existing().evidence_id
+        && incoming().pattern_id == existing().pattern_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'verification_status', 'confidence_level', 'uncertainty_description', 'limitations', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(evidenceDocId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /classifications/{classificationDocId} {
+      allow get: if isSignedIn() && isValidId(classificationDocId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(classificationDocId)
+        && isValidClassificationProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && parentPatternExists(incoming().pattern_id);
+      allow update: if isVerifiedUser()
+        && isValidId(classificationDocId)
+        && existing().ownerId == request.auth.uid
+        && isValidClassificationProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().pattern_id == existing().pattern_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['categories', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(classificationDocId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /fieldSites/{siteDocId} {
+      allow get: if isSignedIn() && isValidId(siteDocId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(siteDocId)
+        && isValidFieldSite(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && parentPatternExists(incoming().pattern_id);
+      allow update: if isVerifiedUser()
+        && isValidId(siteDocId)
+        && existing().ownerId == request.auth.uid
+        && isValidFieldSite(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().siteId == existing().siteId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'pattern_id', 'label', 'notes', 'lat', 'lng', 'placeId', 'alphaEstimate', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(siteDocId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

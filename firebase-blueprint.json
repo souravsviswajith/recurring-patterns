@@ -1,0 +1,250 @@
+{
+  "entities": {
+    "PatternRecord": {
+      "title": "PatternRecord",
+      "description": "Canonical universal recurring pattern definition in the UPRP registry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^UPRP-[a-zA-Z0-9_\\-]+$",
+          "description": "Stable unique identifier prefixed with UPRP-."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "domain_classifications": {
+          "type": "array",
+          "description": "Bounded list (max 15) of scientific domains."
+        },
+        "relationships": {
+          "type": "array",
+          "description": "Bounded list (max 25) of cross-pattern relations."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "description",
+        "domain_classifications",
+        "relationships",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EvidenceRecord": {
+      "title": "EvidenceRecord",
+      "description": "Empirical publication evidence record linked to a UPRP pattern.",
+      "type": "object",
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pattern_id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^UPRP-[a-zA-Z0-9_\\-]+$"
+        },
+        "source": {
+          "type": "object",
+          "description": "Publication metadata (title, authors, year, journal, doi, url)."
+        },
+        "dataset_reference": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "methodology": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "confidence_level": {
+          "type": "number"
+        },
+        "uncertainty_description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "limitations": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": ["verified", "preliminary", "unverified"],
+          "maxLength": 32
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "pattern_id",
+        "source",
+        "methodology",
+        "confidence_level",
+        "verification_status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PatternClassificationProfile": {
+      "title": "PatternClassificationProfile",
+      "description": "Multi-taxonomy classification profile for a UPRP pattern.",
+      "type": "object",
+      "properties": {
+        "pattern_id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^UPRP-[a-zA-Z0-9_\\-]+$"
+        },
+        "categories": {
+          "type": "array",
+          "description": "Bounded list (max 30) of ClassificationCategory objects."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["pattern_id", "categories", "ownerId", "createdAt", "updatedAt"]
+    },
+    "FieldObservationSite": {
+      "title": "FieldObservationSite",
+      "description": "User-pinned geospatial field observation site associated with a recurring pattern.",
+      "type": "object",
+      "properties": {
+        "siteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pattern_id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^UPRP-[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "placeId": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "alphaEstimate": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "siteId",
+        "pattern_id",
+        "label",
+        "lat",
+        "lng",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/patterns/{patternDocId}": {
+      "schema": { "$ref": "#/entities/PatternRecord" },
+      "description": "User-owned recurring pattern definitions synced to Firestore."
+    },
+    "/evidence/{evidenceDocId}": {
+      "schema": { "$ref": "#/entities/EvidenceRecord" },
+      "description": "User-owned empirical evidence records linked to patterns."
+    },
+    "/classifications/{classificationDocId}": {
+      "schema": { "$ref": "#/entities/PatternClassificationProfile" },
+      "description": "User-owned multi-taxonomy classification profiles."
+    },
+    "/fieldSites/{siteDocId}": {
+      "schema": { "$ref": "#/entities/FieldObservationSite" },
+      "description": "User-owned geospatial field observation sites pinned on the map."
+    }
+  }
+}

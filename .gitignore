@@ -5,6 +5,8 @@ coverage/
 .env
 .env.*
 !.env.example
+firebase-applet-config.json
+.gmp_cache/
 .venv/
 venv/
 __pycache__/

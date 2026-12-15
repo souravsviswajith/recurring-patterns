@@ -60,6 +60,17 @@ export interface PatternClassificationProfile {
   categories: ClassificationCategory[];
 }
 
+export interface FieldObservationSite {
+  siteId: string;
+  pattern_id: string;
+  label: string;
+  notes?: string;
+  lat: number;
+  lng: number;
+  placeId?: string;
+  alphaEstimate?: number;
+}
+
 export function validatePatternRecord(record: PatternRecord): PatternRecord {
   if (!record.id.startsWith('UPRP-')) {
     throw new Error("Pattern identifier must start with 'UPRP-'");
