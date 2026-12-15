@@ -1,1 +1,1 @@
-# recurring-patter
+# recurring-patterns
