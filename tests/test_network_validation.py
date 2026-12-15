@@ -112,7 +112,7 @@ class NetworkValidationTests(unittest.TestCase):
         self.node_rows[0][3:] = [10, 12]
         self.edge_rows.append([3, 1])
         report = self.report()
-        self.assertIn("invalid_node", self.codes(report))
+        self.assertIn("inconsistent_project_origins", self.codes(report))
         self.assertIn("cycle_detected", self.codes(report))
         self.assertIsNone(report["metrics"])
 
