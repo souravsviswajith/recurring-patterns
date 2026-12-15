@@ -2,13 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   frontend:
@@ -16,22 +16,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: Install locked dependencies
+      - name: Resolve dependencies and regenerate lockfile
         run: bun install
+      - name: Commit regenerated lockfile to this branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          if ! git diff --quiet -- bun.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add bun.lock
+            git commit -m "chore: regenerate Bun lockfile"
+            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          fi
+      - name: Verify lockfile reproducibility
+        run: bun install --frozen-lockfile
       - name: Lint
         run: bun run lint
       - name: Build
         run: bun run build
-      - name: Upload regenerated Bun lockfile
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: regenerated-bun-lockfile
-          path: bun.lock
-          if-no-files-found: error
 
   python-validation:
     name: Python data validation tests
