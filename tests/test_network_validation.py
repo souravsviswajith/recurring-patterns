@@ -1,4 +1,4 @@
-"""Regression checks using small synthetic tables, not scientific observations."""
+"""Regression checks using synthetic fixtures, not scientific observations."""
 import csv
 import hashlib
 import json
@@ -87,16 +87,16 @@ class NetworkValidationTests(unittest.TestCase):
         self.assertIn("invalid_project_origin", self.codes(self.report()))
 
     def test_duplicate_relationships_ignore_other_columns(self):
-        with self.edges.open('w', newline='', encoding='utf-8') as file:
+        with self.edges.open("w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
-            writer.writerow(['From', 'To', 'comment'])
-            writer.writerows([[1, 2, 'a'], [1, 2, 'b']])
+            writer.writerow(["From", "To", "comment"])
+            writer.writerows([[1, 2, "a"], [1, 2, "b"]])
         report = validate_network(self.nodes, self.edges)
-        self.assertIn('duplicate_edge', self.codes(report))
-        self.assertEqual(report['reconciliation']['edge_records'], 2)
-        self.assertEqual(report['reconciliation']['distinct_parseable_directed_edges'], 1)
+        self.assertIn("duplicate_edge", self.codes(report))
+        self.assertEqual(report["reconciliation"]["edge_records"], 2)
+        self.assertEqual(report["reconciliation"]["distinct_parseable_directed_edges"], 1)
 
-    def test_duplicate_nodes_and_edges_and_self_loop(self):
+    def test_duplicate_nodes_edges_and_self_loop(self):
         self.node_rows.append(self.node_rows[0])
         self.edge_rows.extend([[1, 2], [1, 1]])
         self.assertTrue({"duplicate_node_id", "duplicate_edge", "self_loop"} <= self.codes(self.report()))
@@ -104,6 +104,16 @@ class NetworkValidationTests(unittest.TestCase):
     def test_cycle_blocks_metrics(self):
         self.edge_rows.append([3, 1])
         report = self.report()
+        self.assertIn("cycle_detected", self.codes(report))
+        self.assertIsNone(report["metrics"])
+
+    def test_cycle_reported_alongside_unrelated_metadata_issue(self):
+        # A hash mismatch invalidates the report without making graph topology ambiguous.
+        self.edge_rows.append([3, 1])
+        self.write_tables()
+        node_hash = hashlib.sha256(self.nodes.read_bytes()).hexdigest()
+        report = validate_network(self.nodes, self.edges, "0" * 64, None)
+        self.assertIn("checksum_mismatch", self.codes(report))
         self.assertIn("cycle_detected", self.codes(report))
         self.assertIsNone(report["metrics"])
 
@@ -131,34 +141,36 @@ class NetworkValidationTests(unittest.TestCase):
             validate_network(self.nodes, self.edges, "wrong")
 
     def test_invalid_csv_and_missing_column_rejected(self):
-        self.edges.write_text('From,From\n1,2\n', encoding='utf-8')
-        with self.assertRaisesRegex(InputError, 'duplicate column'):
+        self.edges.write_text("From,From\n1,2\n", encoding="utf-8")
+        with self.assertRaisesRegex(InputError, "duplicate column"):
             validate_network(self.nodes, self.edges)
-        self.edges.write_text('From,Other\n1,2\n', encoding='utf-8')
-        with self.assertRaisesRegex(InputError, 'missing required'):
+        self.edges.write_text("From,Other\n1,2\n", encoding="utf-8")
+        with self.assertRaisesRegex(InputError, "missing required"):
             validate_network(self.nodes, self.edges)
-        self.edges.write_text('From,To\n1\n', encoding='utf-8')
-        with self.assertRaisesRegex(InputError, 'expected 2'):
+        self.edges.write_text("From,To\n1\n", encoding="utf-8")
+        with self.assertRaisesRegex(InputError, "expected 2"):
             validate_network(self.nodes, self.edges)
 
     def test_cli_success_invalid_and_input_error(self):
-        command = [sys.executable, str(ROOT / 'recurring_patterns.py'), str(self.nodes), str(self.edges)]
+        command = [sys.executable, str(ROOT / "recurring_patterns.py"), str(self.nodes), str(self.edges)]
         result = subprocess.run(command, text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(json.loads(result.stdout)['status'], 'valid')
-        with_source = subprocess.run(command + ['--source-url', 'https://example.org/data', '--source-revision', 'v1'], text=True, capture_output=True, check=False)
-        self.assertEqual(json.loads(with_source.stdout)['source']['revision'], 'v1')
-        self.assertEqual(json.loads(with_source.stdout)['source']['verification'], 'operator-supplied, not independently verified')
+        self.assertEqual(json.loads(result.stdout)["status"], "valid")
+        with_source = subprocess.run(command + ["--source-url", "https://example.org/data", "--source-revision", "v1"], text=True, capture_output=True, check=False)
+        with_source_report = json.loads(with_source.stdout)
+        self.assertEqual(with_source_report["source"]["url"], "https://example.org/data")
+        self.assertEqual(with_source_report["source"]["revision"], "v1")
+        self.assertEqual(with_source_report["source"]["verification"], "operator-supplied, not independently verified")
         self.edge_rows.append([3, 4])
         self.write_tables()
         result = subprocess.run(command, text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(json.loads(result.stdout)['status'], 'invalid')
+        self.assertEqual(json.loads(result.stdout)["status"], "invalid")
         self.edges.unlink()
         result = subprocess.run(command, text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, 2)
-        self.assertEqual(json.loads(result.stderr)['status'], 'input_error')
+        self.assertEqual(json.loads(result.stderr)["status"], "input_error")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

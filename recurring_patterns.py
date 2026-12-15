@@ -1,7 +1,6 @@
 """Validate a local project-activity network without executing notebook code.
 
-This tool checks structural consistency, not the correctness of the source or
-scientific claims about cascading failures. It performs no network requests.
+Structural validation only; this tool does not establish scientific conclusions.
 """
 from __future__ import annotations
 
@@ -13,6 +12,7 @@ import hashlib
 import heapq
 import io
 import json
+import os
 import platform
 from pathlib import Path
 import re
@@ -37,12 +37,42 @@ class Node:
     end_offset: int
 
 
-def read_table(path: Path, required: tuple[str, ...]) -> tuple[list[dict[str, str]], str]:
-    """Read exact bytes once for hashing and parsing, and reject ambiguous headers."""
+def _file_signature(path: Path) -> tuple[int, int, int, int]:
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def _read_dataset_snapshot(nodes_path: Path, edges_path: Path):
+    """Read both input files through stable descriptors and reject observed changes.
+
+    For strict snapshot semantics, inputs should be stored in an immutable,
+    versioned directory. Local filesystem metadata checks detect ordinary
+    concurrent replacements and in-place writes but are not a transactional
+    filesystem snapshot guarantee.
+    """
+    paths = (nodes_path, edges_path)
     try:
-        data = path.read_bytes()
-        text = data.decode("utf-8-sig")
-        reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+        before = tuple(_file_signature(path) for path in paths)
+        with paths[0].open("rb") as nodes_file, paths[1].open("rb") as edges_file:
+            opened = tuple(
+                (os.fstat(file.fileno()).st_dev, os.fstat(file.fileno()).st_ino)
+                for file in (nodes_file, edges_file)
+            )
+            if opened != tuple((sig[0], sig[1]) for sig in before):
+                raise InputError("input paths changed while opening; retry with an immutable dataset snapshot")
+            node_bytes = nodes_file.read()
+            edge_bytes = edges_file.read()
+        after = tuple(_file_signature(path) for path in paths)
+    except OSError as exc:
+        raise InputError(str(exc)) from exc
+    if before != after:
+        raise InputError("input files changed while acquiring dataset snapshot; retry validation")
+    return node_bytes, edge_bytes
+
+
+def _parse_table(path: Path, data: bytes, required: tuple[str, ...]):
+    try:
+        reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
         raw_header = next(reader, None)
         if not raw_header:
             raise InputError(f"{path}: missing header")
@@ -57,9 +87,11 @@ def read_table(path: Path, required: tuple[str, ...]) -> tuple[list[dict[str, st
             if len(row) != len(header):
                 raise InputError(f"{path}: row ending on line {reader.line_num} has {len(row)} fields; expected {len(header)}")
             rows.append(dict(zip(header, row)))
-    except (OSError, UnicodeError, csv.Error) as exc:
+        return rows
+    except InputError:
+        raise
+    except (UnicodeError, csv.Error) as exc:
         raise InputError(f"{path}: {exc}") from exc
-    return rows, hashlib.sha256(data).hexdigest()
 
 
 def parse_integer(value: str, name: str, *, minimum: int = 0) -> int:
@@ -95,10 +127,7 @@ def parse_node(row: dict[str, str]) -> Node:
 
 
 def graph_metrics(nodes: dict[int, Node], edges: list[tuple[int, int]]) -> dict[str, Any]:
-    """Calculate simple directed-graph metrics only for a validated DAG.
-
-    Longest path is measured in edges, not elapsed time or critical-path duration.
-    """
+    """Calculate directed-graph metrics; longest path is an unweighted edge count."""
     successors = {node: [] for node in nodes}
     indegree = {node: 0 for node in nodes}
     for origin, destination in edges:
@@ -137,13 +166,12 @@ def graph_metrics(nodes: dict[int, Node], edges: list[tuple[int, int]]) -> dict[
 def validate_network(nodes_path: Path, edges_path: Path,
                      expected_nodes_sha256: str | None = None,
                      expected_edges_sha256: str | None = None) -> dict[str, Any]:
-    """Validate source tables and return a JSON-serializable diagnostic report.
-
-    Hashes are fingerprints unless an independently trusted expected hash is
-    supplied. Invalid input prevents analytical metrics from being emitted.
-    """
-    node_rows, node_hash = read_table(nodes_path, NODE_COLUMNS)
-    edge_rows, edge_hash = read_table(edges_path, EDGE_COLUMNS)
+    """Validate local CSV files; only emit graph metrics when all checks pass."""
+    node_bytes, edge_bytes = _read_dataset_snapshot(nodes_path, edges_path)
+    node_hash = hashlib.sha256(node_bytes).hexdigest()
+    edge_hash = hashlib.sha256(edge_bytes).hexdigest()
+    node_rows = _parse_table(nodes_path, node_bytes, NODE_COLUMNS)
+    edge_rows = _parse_table(edges_path, edge_bytes, EDGE_COLUMNS)
     issues: list[dict[str, Any]] = []
 
     def issue(code: str, detail: Any) -> None:
@@ -182,7 +210,6 @@ def validate_network(nodes_path: Path, edges_path: Path,
             issue("invalid_node", {"row": line, "id": task_id, "message": str(exc)})
             continue
         nodes[node.task_id] = node
-        # An ordinal avoids datetime underflow for extreme offsets.
         origin = node.start.toordinal() - node.start_offset
         if origin < date.min.toordinal():
             issue("invalid_project_origin", {"row": line, "id": task_id})
@@ -218,6 +245,7 @@ def validate_network(nodes_path: Path, edges_path: Path,
     missing = sorted(endpoint_ids - node_ids)
     if missing:
         issue("orphaned_edge_endpoints", missing)
+
     reconciliation = {
         "node_records": len(node_rows),
         "distinct_parseable_node_ids": len(node_ids),
@@ -232,11 +260,19 @@ def validate_network(nodes_path: Path, edges_path: Path,
     }
 
     metrics = None
-    if not issues:
-        metrics = graph_metrics(nodes, edges)
-        if not metrics["is_directed_acyclic_graph"]:
+    topology_can_be_checked = (
+        bool(nodes) and len(nodes) == len(node_ids)
+        and not missing and len(edges) == len(seen)
+        and not any(i["code"] in {"invalid_edge", "duplicate_edge", "self_loop", "duplicate_node_id"}
+                    for i in issues)
+    )
+    if topology_can_be_checked:
+        topology = graph_metrics(nodes, edges)
+        if not topology["is_directed_acyclic_graph"]:
             issue("cycle_detected", "dependency graph is not acyclic")
-            metrics = None
+        elif not issues:
+            metrics = topology
+
     return {
         "status": "invalid" if issues else "valid",
         "hashes": hashes,
@@ -244,8 +280,10 @@ def validate_network(nodes_path: Path, edges_path: Path,
         "reconciliation": reconciliation,
         "issues": issues,
         "metrics": metrics,
-        "limitations": ["Structural checks do not verify source authenticity, license, scientific validity, or real-world cascades.",
-                        "Durations are end date minus start date in calendar days; longest path is unweighted edge count."],
+        "limitations": [
+            "Structural checks do not verify source authenticity, license, scientific validity, or real-world cascades.",
+            "Durations are end date minus start date in calendar days; longest path is unweighted edge count.",
+        ],
     }
 
 
