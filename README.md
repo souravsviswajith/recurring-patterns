@@ -36,6 +36,14 @@ python -m unittest discover -s tests -v
 
 These tests check input validation, graph calculations on synthetic examples, and archival quarantine. They do not validate the historical science or execute the notebook.
 
+## Documentation
+
+- [Project documentation](docs/PROJECT_DOCUMENTATION.md) — scope, research principles, entity model, evidence, datasets, architecture and implementation status.
+- [Setup and development guide](docs/SETUP_GUIDE.md) — Windows, macOS and Linux setup, frontend commands, Python tests, validator usage and troubleshooting.
+- [Entity-first research workflow](docs/RESEARCH_WORKFLOW.md) — source verification, dataset intake, problem resolution, relationship validation and research gates.
+
+The research workflow is a documented procedure; the current application does not yet enforce it as an automated workflow.
+
 ## License
 
 Repository materials are provided under the [Apache License 2.0](LICENSE). Dataset licenses and access conditions must be checked separately before use or redistribution.
