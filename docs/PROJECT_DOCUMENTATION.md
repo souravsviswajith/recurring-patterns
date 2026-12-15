@@ -304,7 +304,7 @@ This tree documents the known structure and the documentation files introduced w
 | Capability | Status | Boundary |
 |---|---|---|
 | React/TypeScript/Vite UI | Implemented prototype | Local browser application |
-| Pattern registry | Implemented prototype | Seed data; not durable |
+| Pattern registry | Implemented prototype | Browser-local persistence; not server-synced or backed up |
 | Evidence ledger | Implemented prototype | No authenticated evidence ingestion |
 | Taxonomy matrix | Implemented prototype | Illustrative records |
 | DFA-like visualization | Implemented prototype | Not validated scientific service |
@@ -315,7 +315,7 @@ This tree documents the known structure and the documentation files introduced w
 | Durable dataset/entity registry | Not implemented | Manual research records |
 | General scientific dataset validation | Not implemented | Current validator is not generic |
 | Automated source acquisition | Not implemented | No trusted-data ingestion pipeline |
-| Durable database/API | Not implemented | Frontend uses local seed data |
+| Durable database/API | Not implemented | Data persists only in browser localStorage; no server sync or backup |
 | Reproducible analysis pipeline | Not implemented end to end | Method-specific work remains |
 | Empirical cross-domain validation | Not established | Requires dataset-specific research and replication |
 
