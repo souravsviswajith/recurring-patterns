@@ -43,22 +43,26 @@ def _file_signature(path: Path) -> tuple[int, int, int, int]:
 
 
 def _read_dataset_snapshot(nodes_path: Path, edges_path: Path):
-    """Read two local files as one stable acquisition; reject observed mutations.
+    """Read both input files through stable descriptors and reject observed changes.
 
-    The pair is read from file descriptors after opening both paths. File
-    identity and metadata are checked before and after reading; changes cause a
-    fail-closed error. For strict snapshot guarantees, callers should pass files
-    from an immutable/versioned dataset directory.
+    For strict snapshot semantics, inputs should be stored in an immutable,
+    versioned directory. Local filesystem metadata checks detect ordinary
+    concurrent replacements and in-place writes but are not a transactional
+    filesystem snapshot guarantee.
     """
     paths = (nodes_path, edges_path)
     try:
-        before = tuple(_file_signature(p) for p in paths)
+        before = tuple(_file_signature(path) for path in paths)
         with paths[0].open("rb") as nodes_file, paths[1].open("rb") as edges_file:
-            opened = tuple((os.fstat(f.fileno()).st_dev, os.fstat(f.fileno()).st_ino) for f in (nodes_file, edges_file))
+            opened = tuple(
+                (os.fstat(file.fileno()).st_dev, os.fstat(file.fileno()).st_ino)
+                for file in (nodes_file, edges_file)
+            )
             if opened != tuple((sig[0], sig[1]) for sig in before):
-                raise InputError("input paths changed while opening; retry using an immutable dataset snapshot")
-            node_bytes, edge_bytes = nodes_file.read(), edges_file.read()
-        after = tuple(_file_signature(p) for p in paths)
+                raise InputError("input paths changed while opening; retry with an immutable dataset snapshot")
+            node_bytes = nodes_file.read()
+            edge_bytes = edges_file.read()
+        after = tuple(_file_signature(path) for path in paths)
     except OSError as exc:
         raise InputError(str(exc)) from exc
     if before != after:
@@ -162,9 +166,10 @@ def graph_metrics(nodes: dict[int, Node], edges: list[tuple[int, int]]) -> dict[
 def validate_network(nodes_path: Path, edges_path: Path,
                      expected_nodes_sha256: str | None = None,
                      expected_edges_sha256: str | None = None) -> dict[str, Any]:
-    """Validate local CSV files; only emit metrics when all checks pass."""
+    """Validate local CSV files; only emit graph metrics when all checks pass."""
     node_bytes, edge_bytes = _read_dataset_snapshot(nodes_path, edges_path)
-    node_hash, edge_hash = hashlib.sha256(node_bytes).hexdigest(), hashlib.sha256(edge_bytes).hexdigest()
+    node_hash = hashlib.sha256(node_bytes).hexdigest()
+    edge_hash = hashlib.sha256(edge_bytes).hexdigest()
     node_rows = _parse_table(nodes_path, node_bytes, NODE_COLUMNS)
     edge_rows = _parse_table(edges_path, edge_bytes, EDGE_COLUMNS)
     issues: list[dict[str, Any]] = []
@@ -256,8 +261,8 @@ def validate_network(nodes_path: Path, edges_path: Path,
 
     metrics = None
     topology_can_be_checked = (
-        bool(nodes) and len(nodes) == len(node_ids) and not missing
-        and len(edges) == len(seen)
+        bool(nodes) and len(nodes) == len(node_ids)
+        and not missing and len(edges) == len(seen)
         and not any(i["code"] in {"invalid_edge", "duplicate_edge", "self_loop", "duplicate_node_id"}
                     for i in issues)
     )
