@@ -228,9 +228,9 @@ The current application contains a DFA-like calculation and synthetic signal pre
 
 ### Current application
 
-The browser application uses React, TypeScript and Vite. UI areas include pattern registry, evidence ledger, taxonomy matrix, DFA visualization and pattern creation/editing.
+The browser application uses React, TypeScript and Vite. UI areas include the pattern registry, evidence ledger, taxonomy matrix and DFA visualization, with a pattern-creation workflow. The current registry does not expose an existing-pattern edit workflow.
 
-It uses local seed data. It does not provide durable database storage, authenticated evidence ingestion, validated scientific analysis services or automated dataset acquisition.
+The application initializes from seed data and persists patterns, evidence and classifications in browser localStorage. This persistence is scoped to the browser profile: it is not synchronized across devices, backed up by a server or an authoritative shared research registry. The application does not provide authenticated evidence ingestion, validated scientific analysis services or automated dataset acquisition.
 
 ### Logical target architecture
 
