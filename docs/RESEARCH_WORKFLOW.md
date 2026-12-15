@@ -54,7 +54,7 @@ Create one record for every relevant concept/definition, pattern/phenomenon, mec
 | PRB | Problem |
 | LOOP | Research loop |
 
-A new version of the same dataset should be represented as a new release/version record linked to the canonical dataset identity, not silently substituted.
+A new version of the same dataset should be represented as a new release/version record linked to the canonical dataset identity, not silently substituted. Allocate IDs using UUIDs (or another collision-resistant globally unique identifier) for concurrent contributions. If human-readable sequential IDs are retained, reserve them through one centrally reviewed registry and add a duplicate-ID check before merge; never allocate the next number independently in parallel branches.
 
 ### 3.2 Entity record template
 
@@ -75,8 +75,10 @@ measurement_ids:
 limitations:
   - LIM-0001
 relationships:
-  - type: published_by
+  - type: derived_from
     target_id: SRC-0001
+    evidence_ids:
+      - SRC-0001
 notes: "Do not infer properties not documented by the source."
 ```
 

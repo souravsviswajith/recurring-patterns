@@ -228,9 +228,9 @@ The current application contains a DFA-like calculation and synthetic signal pre
 
 ### Current application
 
-The browser application uses React, TypeScript and Vite. UI areas include pattern registry, evidence ledger, taxonomy matrix, DFA visualization and pattern creation/editing.
+The browser application uses React, TypeScript and Vite. UI areas include the pattern registry, evidence ledger, taxonomy matrix and DFA visualization, with a pattern-creation workflow. The current registry does not expose an existing-pattern edit workflow.
 
-It uses local seed data. It does not provide durable database storage, authenticated evidence ingestion, validated scientific analysis services or automated dataset acquisition.
+The application initializes from seed data and persists patterns, evidence and classifications in browser localStorage. This persistence is scoped to the browser profile: it is not synchronized across devices, backed up by a server or an authoritative shared research registry. The application does not provide authenticated evidence ingestion, validated scientific analysis services or automated dataset acquisition.
 
 ### Logical target architecture
 
@@ -304,7 +304,7 @@ This tree documents the known structure and the documentation files introduced w
 | Capability | Status | Boundary |
 |---|---|---|
 | React/TypeScript/Vite UI | Implemented prototype | Local browser application |
-| Pattern registry | Implemented prototype | Seed data; not durable |
+| Pattern registry | Implemented prototype | Browser-local persistence; not server-synced or backed up |
 | Evidence ledger | Implemented prototype | No authenticated evidence ingestion |
 | Taxonomy matrix | Implemented prototype | Illustrative records |
 | DFA-like visualization | Implemented prototype | Not validated scientific service |
@@ -315,7 +315,7 @@ This tree documents the known structure and the documentation files introduced w
 | Durable dataset/entity registry | Not implemented | Manual research records |
 | General scientific dataset validation | Not implemented | Current validator is not generic |
 | Automated source acquisition | Not implemented | No trusted-data ingestion pipeline |
-| Durable database/API | Not implemented | Frontend uses local seed data |
+| Durable database/API | Not implemented | Data persists only in browser localStorage; no server sync or backup |
 | Reproducible analysis pipeline | Not implemented end to end | Method-specific work remains |
 | Empirical cross-domain validation | Not established | Requires dataset-specific research and replication |
 
