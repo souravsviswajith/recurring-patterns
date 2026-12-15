@@ -16,8 +16,8 @@ This guide explains how to clone, install, run, test and build the current UPRP 
 | React/Vite frontend | Pattern registry, evidence ledger, taxonomy matrix and DFA demonstration UI | bun run dev |
 | Frontend lint | ESLint checks | bun run lint |
 | Frontend build | TypeScript project build and Vite bundle | bun run build |
-| Python validator | Validate local project-network nodes/edges CSV pair | python recurring_patterns.py ... |
-| Python tests | Validator and archival-safety tests | python -m unittest discover -s tests -v |
+| Python validator | Validate local project-network nodes/edges CSV pair | python3 recurring_patterns.py ... (macOS/Linux); py -3.11 on Windows |
+| Python tests | Validator and archival-safety tests | python3 -m unittest discover -s tests -v (macOS/Linux); py -3.11 on Windows |
 | GitHub Actions CI | Frontend lint/build and Python tests | Push or pull request |
 
 The Python validator does not validate arbitrary UPRP scientific datasets. It expects a specific project-network CSV schema described in Section 10.
@@ -43,8 +43,8 @@ No database, Docker daemon, cloud account, API key, GPU or Jupyter installation 
 ### Windows PowerShell
 
 ```powershell
-New-Item -ItemType Directory -Force D:\Projects | Out-Null
-Set-Location D:\Projects
+New-Item -ItemType Directory -Force "$HOME\Projects" | Out-Null
+Set-Location "$HOME\Projects"
 git clone https://github.com/souravsviswajith/recurring-patterns.git
 Set-Location .\recurring-patterns
 ```
@@ -126,7 +126,7 @@ Run from the repository root:
 bun run dev
 ```
 
-The current package script starts Vite on port 3000 and binds to 0.0.0.0. Open http://localhost:3000. Stop the server with Ctrl+C.
+The current package script starts Vite on port 3000 and binds to 0.0.0.0. Open http://localhost:3000. Stop the server with Ctrl+C. The built-app preview command also binds to the configured host and can expose the build to other devices; use it only on a trusted network, do not expose it directly to the public internet, and use firewall controls where appropriate.
 
 ### Network exposure warning
 
@@ -156,7 +156,7 @@ Preview after a successful build:
 bun run preview
 ```
 
-The preview script also uses port 3000. Stop the development server before starting preview if it is still running.
+The preview script also uses port 3000 and binds to the configured host. Because it serves the built application, use it only on a trusted network and do not expose it directly to the public internet. Stop the development server before starting preview if it is still running.
 
 A successful build proves that the current frontend compiles and bundles. It does not validate scientific methods, evidence provenance, dataset authenticity or empirical conclusions.
 
@@ -169,8 +169,8 @@ Python is required only for the local project-network validator and its tests.
 Install Python 3.11 or newer from the official Python distribution or an approved package manager. Verify:
 
 ```powershell
-py -3.11 --version
-python --version
+py --list-paths
+py -3 --version
 ```
 
 If the Python launcher is unavailable, use the installed interpreter directly.
@@ -194,7 +194,7 @@ For future research-specific Python packages, create an isolated environment and
 ### Windows PowerShell
 
 ```powershell
-py -3.11 -m unittest discover -s tests -v
+py -3 -m unittest discover -s tests -v
 ```
 
 ### macOS and Linux
@@ -241,19 +241,19 @@ Edges are directed. The validator checks duplicate directed edges, self-loops an
 ### 10.4 Run the validator
 
 ```bash
-python recurring_patterns.py /path/to/nodes.csv /path/to/edges.csv
+python3 recurring_patterns.py /path/to/nodes.csv /path/to/edges.csv
 ```
 
 Windows:
 
 ```powershell
-py -3.11 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv
+py -3 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv
 ```
 
 Optional source metadata, on one PowerShell line:
 
 ```powershell
-py -3.11 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv --source-url "https://example.org/source-record" --source-revision "release-or-commit-id"
+py -3 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv --source-url "https://example.org/source-record" --source-revision "release-or-commit-id"
 ```
 
 The source URL and revision are supplied by the operator. The validator does not fetch or independently verify them.
@@ -262,9 +262,20 @@ The source URL and revision are supplied by the operator. The validator does not
 
 ```powershell
 New-Item -ItemType Directory -Force .\reports | Out-Null
-py -3.11 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv > .\reports\validation.json
+$runId = [guid]::NewGuid().ToString('N')
+$tempReport = ".\reports\validation-$runId.tmp"
+$finalReport = ".\reports\validation-$runId.json"
+py -3 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv 1> $tempReport 2> "$tempReport.stderr"
 $exitCode = $LASTEXITCODE
+if ($exitCode -eq 2) {
+    Get-Content "$tempReport.stderr" | Set-Content -Encoding utf8 $tempReport
+}
+if (Test-Path $tempReport) {
+    Move-Item -LiteralPath $tempReport -Destination $finalReport
+}
+Remove-Item "$tempReport.stderr" -ErrorAction SilentlyContinue
 Write-Host "Validator exit code: $exitCode"
+Write-Host "Report: $finalReport"
 ```
 
 Exit codes:
@@ -282,7 +293,7 @@ An invalid report can contain diagnostics and reconciliation counts, but graph m
 If an expected SHA-256 checksum was obtained independently from a trusted source:
 
 ```powershell
-py -3.11 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv --nodes-sha256 "<64-hex-character-expected-hash>" --edges-sha256 "<64-hex-character-expected-hash>"
+py -3 .\recurring_patterns.py .\data\nodes.csv .\data\edges.csv --nodes-sha256 "<64-hex-character-expected-hash>" --edges-sha256 "<64-hex-character-expected-hash>"
 ```
 
 The tool always calculates hashes for exact bytes read. A hash without an independently trusted expected value identifies those bytes; it does not establish authenticity.
@@ -307,7 +318,9 @@ A future research notebook must be developed as new, reviewed source. Do not rea
 
 ## 12. Run CI checks locally
 
-The current GitHub Actions workflow runs:
+The current GitHub Actions workflow runs on pull requests targeting `main`, pushes to `main` or `fix/**`, and manual `workflow_dispatch`. A push to an arbitrary feature or documentation branch does not trigger CI until a pull request targets `main`.
+
+The workflow runs:
 1. Frontend: locked Bun install, lint and build.
 2. Python: Python 3.11 standard-library tests.
 
@@ -317,10 +330,10 @@ Equivalent local commands:
 bun install --frozen-lockfile
 bun run lint
 bun run build
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v
 ```
 
-On Windows, use py -3.11 for the Python test command if needed.
+On Windows, use py -3 for the Python test command on Windows (selecting the installed Python 3 launcher default).
 
 GitHub Actions is the authoritative CI result for a commit. A local pass does not replace checking the exact commit's remote workflow status.
 
@@ -377,8 +390,8 @@ This is expected. The prototype uses local seed records; no live research databa
 
 ```powershell
 py -0p
-py -3.11 --version
-py -3.11 -m unittest discover -s tests -v
+py -3 --version
+py -3 -m unittest discover -s tests -v
 ```
 
 ### Validator returns exit code 1
