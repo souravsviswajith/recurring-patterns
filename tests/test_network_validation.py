@@ -108,11 +108,12 @@ class NetworkValidationTests(unittest.TestCase):
         self.assertIsNone(report["metrics"])
 
     def test_cycle_reported_alongside_unrelated_metadata_issue(self):
-        # An inconsistent shared project origin is unrelated to graph topology.
-        self.node_rows[0][3:] = [10, 12]
+        # A hash mismatch invalidates the report without making graph topology ambiguous.
         self.edge_rows.append([3, 1])
-        report = self.report()
-        self.assertIn("inconsistent_project_origins", self.codes(report))
+        self.write_tables()
+        node_hash = hashlib.sha256(self.nodes.read_bytes()).hexdigest()
+        report = validate_network(self.nodes, self.edges, "0" * 64, None)
+        self.assertIn("checksum_mismatch", self.codes(report))
         self.assertIn("cycle_detected", self.codes(report))
         self.assertIsNone(report["metrics"])
 
