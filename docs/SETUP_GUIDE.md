@@ -16,8 +16,8 @@ This guide explains how to clone, install, run, test and build the current UPRP 
 | React/Vite frontend | Pattern registry, evidence ledger, taxonomy matrix and DFA demonstration UI | bun run dev |
 | Frontend lint | ESLint checks | bun run lint |
 | Frontend build | TypeScript project build and Vite bundle | bun run build |
-| Python validator | Validate local project-network nodes/edges CSV pair | python3 recurring_patterns.py ... (macOS/Linux); py -3.11 on Windows |
-| Python tests | Validator and archival-safety tests | python3 -m unittest discover -s tests -v (macOS/Linux); py -3.11 on Windows |
+| Python validator | Validate local project-network nodes/edges CSV pair | python3 recurring_patterns.py ... (macOS/Linux); py -3 on Windows |
+| Python tests | Validator and archival-safety tests | python3 -m unittest discover -s tests -v (macOS/Linux); py -3 on Windows |
 | GitHub Actions CI | Frontend lint/build and Python tests | Push or pull request |
 
 The Python validator does not validate arbitrary UPRP scientific datasets. It expects a specific project-network CSV schema described in Section 10.
@@ -412,7 +412,7 @@ Remove-Item -Recurse -Force .\dist -ErrorAction SilentlyContinue
 bun install --frozen-lockfile
 bun run lint
 bun run build
-py -3.11 -m unittest discover -s tests -v
+py -3 -m unittest discover -s tests -v
 ```
 
 ### macOS/Linux
