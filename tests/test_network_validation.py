@@ -108,7 +108,8 @@ class NetworkValidationTests(unittest.TestCase):
         self.assertIsNone(report["metrics"])
 
     def test_cycle_reported_alongside_unrelated_metadata_issue(self):
-        self.node_rows[0][1] = "not-a-date"
+        # An inconsistent shared project origin is unrelated to graph topology.
+        self.node_rows[0][3:] = [10, 12]
         self.edge_rows.append([3, 1])
         report = self.report()
         self.assertIn("invalid_node", self.codes(report))
